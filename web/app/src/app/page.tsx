@@ -12,6 +12,7 @@ import { Button, Notice, cx } from '@/components/ui';
 import { itemHref, seriesContinueHref, seriesHref, useRemoteConnection, useRemoteGroup, watchHref } from '@/lib/hooks';
 import { importErrorText, useT } from '@/lib/i18n';
 import { useMovieInfo, useSeriesInfo } from '@/lib/meta';
+import { hasCorsProxy } from '@/lib/net';
 import { hasRemote, useResolver, useStore } from '@/lib/store';
 import { continueWatching, nextEpisode, type SeriesGroup } from '@tuitv/business-rules';
 
@@ -52,6 +53,7 @@ function Welcome({ onAdd }: { onAdd: (mode: 'url' | 'file') => void }) {
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-muted">
           <li>{t('Suas listas, favoritos, histórico e configurações ficam guardados apenas neste navegador.')}</li>
           <li>{t('Nada é enviado a servidores do TuiTV: não existe cadastro, e-mail ou senha.')}</li>
+          {hasCorsProxy && <li>{t('Endereços http:// e de servidores que bloqueiam o navegador são buscados pelo servidor deste site, que não os registra.')}</li>}
           <li>{t('O TuiTV não fornece canais nem listas. Você é responsável pelas fontes que importar.')}</li>
           <li>{t('Em janelas anônimas/privadas o navegador pode apagar os dados ao fechar. Use o backup local para guardá-los.')}</li>
         </ul>

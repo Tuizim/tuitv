@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { cx } from './ui';
 import { lazyImageRef } from '@/lib/lazyImages';
+import { isMixedContent, proxyUrl } from '@/lib/net';
 import { isTv } from '@/lib/platform';
 
 /** Logotipo/capa com substituto quando a imagem não existe ou falha. */
@@ -17,9 +18,11 @@ export function Thumb({
   className?: string;
   fit?: 'contain' | 'cover';
 }) {
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
   const tv = isTv();
-  const show = src && failed !== src;
+  // Capa http:// numa página https://: o navegador só tenta em https; se falhar, vem pelo proxy.
+  const fallback = src && !tv && isMixedContent(src) ? proxyUrl(src) : undefined;
+  const url = [src, fallback].find((option) => option && !failed.includes(option));
   const initials = name
     .replace(/[^\p{L}\p{N} ]/gu, ' ')
     .split(' ')
@@ -29,17 +32,17 @@ export function Thumb({
     .join('');
   return (
     <span className={cx('flex items-center justify-center overflow-hidden bg-bg-deep text-muted', className)}>
-      {show ? (
+      {url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          key={src}
+          key={url}
           // TV: a capa só é baixada perto da tela (ver lib/lazyImages.ts).
-          {...(tv ? { 'data-lazy-src': src, ref: lazyImageRef } : { src })}
+          {...(tv ? { 'data-lazy-src': url, ref: lazyImageRef } : { src: url })}
           alt=""
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={() => setFailed(src)}
+          onError={() => setFailed((list) => [...list, url])}
           className={cx('size-full', fit === 'cover' ? 'object-cover' : 'object-contain p-1')}
         />
       ) : (

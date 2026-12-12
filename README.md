@@ -80,18 +80,19 @@ Na primeira execução dos testes de ponta a ponta: `pnpm --filter @tuitv/web ex
 Use **HTTPS**: a PWA, a cifragem local de credenciais, o backup com senha e o controle parental dependem de contexto seguro.
 Para publicar em subcaminho, defina `NEXT_PUBLIC_BASE_PATH=/caminho` no build.
 
-No Cloudflare (Worker ligado ao GitHub, configurado em [wrangler.jsonc](wrangler.jsonc)): diretório raiz `/`, comando de build
+No Cloudflare (Worker ligado ao GitHub, com o site e o proxy, configurado em [wrangler.jsonc](wrangler.jsonc)): diretório raiz `/`, comando de build
 `pnpm --filter @tuitv/web build`, comando de deploy `npx wrangler deploy` e variáveis de build `PNPM_VERSION=12.21.0` e `NODE_VERSION=22`.
 
 ## Limitações conhecidas da Web
 
 São restrições dos navegadores, tratadas com mensagens claras no aplicativo:
 
-- **CORS**: listas, guias e transmissões só funcionam se o servidor de origem permitir acesso pelo navegador. Para listas e guias, a alternativa é baixar o arquivo e importá-lo.
-  Com um proxy de CORS ([web/app/cors-proxy/worker.js](web/app/cors-proxy/worker.js)) definido em `NEXT_PUBLIC_CORS_PROXY` no build, listas, guias e a API Xtream bloqueadas pelo navegador são buscadas por ele (o app tenta direto primeiro). O vídeo continua indo direto ao servidor.
-  - Local: `npx wrangler dev -c cors-proxy/wrangler.jsonc` em `web/app` e `NEXT_PUBLIC_CORS_PROXY=http://localhost:8787` em `web/app/.env.local`.
-  - Publicado: `npx wrangler deploy -c cors-proxy/wrangler.jsonc --var ALLOWED_ORIGINS:https://endereco-do-site` em `web/app`, com `ALLOWED_ORIGINS` limitado ao endereço do site.
-- **Conteúdo misto**: com o TuiTV em `https://`, endereços `http://` são bloqueados.
+- **CORS e conteúdo misto**: o navegador bloqueia servidores que não o autorizam e endereços `http://` num site `https://`.
+  No Cloudflare, o próprio Worker do site ([web/app/cors-proxy/worker.js](web/app/cors-proxy/worker.js)) busca em `/proxy/` listas, guias, API Xtream, capas `http://` e vídeos bloqueados; o app tenta direto quando o navegador permite.
+  - O build do Cloudflare liga o proxy sozinho. Em outra hospedagem ele fica desligado, e os bloqueios valem; `NEXT_PUBLIC_CORS_PROXY` no build aponta para outro endereço.
+  - Os endereços (com usuário e senha da lista) passam pelo Worker, que não os registra. Ele só atende o próprio site e recusa a rede local.
+  - Cada lista, playlist e trecho de vídeo conta como uma requisição do Worker (100 mil por dia no plano gratuito). Servidores que bloqueiam o Cloudflare continuam sem abrir.
+  - Testar localmente: `WORKERS_CI=1 pnpm --filter @tuitv/web build` e `npx wrangler dev --local-protocol https`.
 - **Formatos**: tocam HLS (`.m3u8`, via HLS.js), MPEG-TS (via mpegts.js) e os formatos nativos do navegador (MP4, WebM…). Quando o endereço não revela o formato, o player o detecta pelos primeiros bytes. RTMP, RTSP e UDP não tocam em navegadores.
 
 ## Android TV e Fire TV

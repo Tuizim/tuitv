@@ -1,4 +1,4 @@
-import { maskUrl, validateRemoteUrl, type UrlProblem } from '@tuitv/validation';
+import { isPrivateHost, maskUrl, validateRemoteUrl, type UrlProblem } from '@tuitv/validation';
 
 export type ImportErrorCode =
   | 'url-empty'
@@ -44,23 +44,41 @@ export function checkedUrl(input: string, allowPrivate: boolean): string {
   return check.url!;
 }
 
-/** Proxy de CORS opcional (ver cors-proxy/worker.js), definido no build por NEXT_PUBLIC_CORS_PROXY. */
+/** Proxy opcional (ver cors-proxy/worker.js), definido no build por NEXT_PUBLIC_CORS_PROXY. */
 const CORS_PROXY = (process.env.NEXT_PUBLIC_CORS_PROXY ?? '').replace(/\/+$/, '');
 export const hasCorsProxy = CORS_PROXY !== '';
 
+/** Endereço http:// numa página https://: o navegador bloqueia (conteúdo misto). */
+export const isMixedContent = (url: string): boolean => typeof location !== 'undefined' && location.protocol === 'https:' && /^http:/i.test(url);
+
+/**
+ * O mesmo endereço, buscado pelo proxy; `undefined` sem proxy ou quando ele não alcança o servidor (rede local).
+ * `hls`: playlist cujos endereços internos também precisam passar pelo proxy.
+ */
+export function proxyUrl(url: string, hls = false): string | undefined {
+  if (!hasCorsProxy || !/^https?:/i.test(url)) return undefined;
+  try {
+    if (isPrivateHost(new URL(url).hostname)) return undefined;
+  } catch {
+    return undefined;
+  }
+  const base = CORS_PROXY.startsWith('/') ? location.origin + CORS_PROXY : CORS_PROXY;
+  return `${base}/?url=${encodeURIComponent(url)}${hls ? '&hls=1' : ''}`;
+}
+
 /**
  * fetch que contorna o CORS: tenta direto e, se o navegador bloquear (ou for http numa página https),
- * repete pelo proxy de CORS, quando há um configurado. Sem proxy, é um fetch comum.
+ * repete pelo proxy, quando há um configurado. Sem proxy, é um fetch comum.
  */
 export async function corsFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  if (!hasCorsProxy) return fetch(url, init);
-  const proxied = () => fetch(`${CORS_PROXY}/?url=${encodeURIComponent(url)}`, init);
-  if (typeof location !== 'undefined' && location.protocol === 'https:' && url.startsWith('http:')) return proxied();
+  const proxied = proxyUrl(url);
+  if (!proxied) return fetch(url, init);
+  if (isMixedContent(url)) return fetch(proxied, init);
   try {
     return await fetch(url, init);
   } catch (error) {
     if (init.signal?.aborted) throw error;
-    return proxied();
+    return fetch(proxied, init);
   }
 }
 
@@ -96,7 +114,7 @@ export async function fetchSource(url: string, timeoutSeconds: number, maxBytes:
   } catch {
     if (timedOut) throw new ImportError('timeout');
     if (signal?.aborted) throw new ImportError('cancelled');
-    if (!hasCorsProxy && typeof location !== 'undefined' && location.protocol === 'https:' && url.startsWith('http:')) {
+    if (isMixedContent(url) && !proxyUrl(url)) {
       throw new ImportError('mixed-content');
     }
     // O navegador não distingue falha de rede de bloqueio por CORS. Sem detalhes do endereço no console.

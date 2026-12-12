@@ -217,6 +217,8 @@ export const en: Record<string, string> = {
   'Desbloquear conteúdo restrito': 'Unlock restricted content',
   'Conteúdo desbloqueado': 'Content unlocked',
   'Instalar aplicativo': 'Install app',
+  'Endereços http:// e de servidores que bloqueiam o navegador são buscados pelo servidor deste site, que não os registra.':
+    'http:// addresses and servers that block browsers are fetched by this site’s server, which does not log them.',
   'Instale o TuiTV': 'Install TuiTV',
   'Abre em tela cheia, direto da tela inicial.': 'Opens full screen, right from your home screen.',
   'Instalar': 'Install',

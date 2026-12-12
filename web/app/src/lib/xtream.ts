@@ -15,7 +15,7 @@
 import { extractYear, groupSeries, itemId, seriesId as makeSeriesId, type SeriesGroup } from '@tuitv/business-rules';
 import type { MediaItem, Playlist, PlaylistAccount, PlaylistCounts } from '@tuitv/shared-models';
 import { cleanName, maskUrl, parseXtreamUrl, safeImageUrl, type XtreamLogin } from '@tuitv/validation';
-import { corsFetch, hasCorsProxy, ImportError } from './net';
+import { corsFetch, ImportError, isMixedContent, proxyUrl } from './net';
 
 export type RemoteKind = 'live' | 'movie' | 'series';
 export const REMOTE_KINDS: RemoteKind[] = ['live', 'movie', 'series'];
@@ -103,7 +103,7 @@ async function callOnce(login: XtreamLogin, params: Record<string, string>, time
     body = await response.text();
   } catch {
     if (timedOut) throw new ImportError('timeout');
-    if (!hasCorsProxy && typeof location !== 'undefined' && location.protocol === 'https:' && url.startsWith('http:')) throw new ImportError('mixed-content');
+    if (isMixedContent(url) && !proxyUrl(url)) throw new ImportError('mixed-content');
     console.warn('[TuiTV] falha ao consultar', maskUrl(url));
     throw new ImportError('network-or-cors');
   } finally {

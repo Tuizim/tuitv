@@ -5,7 +5,7 @@ import { normalizeText, type SeriesGroup } from '@tuitv/business-rules';
 import type { MediaItem } from '@tuitv/shared-models';
 import { safeImageUrl } from '@tuitv/validation';
 import { kvGet, kvSet } from './db';
-import { corsFetch, hasCorsProxy } from './net';
+import { corsFetch, isMixedContent, proxyUrl } from './net';
 import { remoteSeriesInfo } from './xtream';
 
 /**
@@ -83,7 +83,7 @@ function toInfo(raw: Record<string, unknown>): ExtraInfo {
 
 async function api(provider: Provider, action: string, extra = ''): Promise<unknown> {
   // Página em https não pode consultar servidor http (conteúdo misto).
-  if (!hasCorsProxy && location.protocol === 'https:' && provider.base.startsWith('http:')) return null;
+  if (isMixedContent(provider.base) && !proxyUrl(provider.base)) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12_000);
   try {

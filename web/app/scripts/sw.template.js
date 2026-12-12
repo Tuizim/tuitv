@@ -30,6 +30,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Conteúdo das listas (proxy do Cloudflare): nunca vai para o cache.
+  if (url.pathname.startsWith('/proxy/')) return;
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(request, { ignoreSearch: true });

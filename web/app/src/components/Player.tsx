@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Reac
 import type { AspectMode, MediaItem } from '@tuitv/shared-models';
 import { maskUrl } from '@tuitv/validation';
 import { formatClock, useT } from '@/lib/i18n';
+import { isMixedContent, proxyUrl } from '@/lib/net';
 import { useStore } from '@/lib/store';
 import { useBackLayer } from '@/lib/back';
 import { isTv } from '@/lib/platform';
@@ -122,7 +123,11 @@ export async function planPlayback(url: string, support: { hls: boolean; mpegts:
   }
   const native: Candidate = { engine: 'native', url };
   const hls = (target: string): Candidate => ({ engine: support.hls ? 'hls' : 'native', url: target });
-  if (VOD_EXT.test(path)) return { candidates: [native] };
+  if (VOD_EXT.test(path)) {
+    if (tv || !isMixedContent(url)) return { candidates: [native] };
+    const file = proxyUrl(url);
+    return file ? { candidates: [{ engine: 'native', url: file }] } : { candidates: [], failure: 'mixed' };
+  }
 
   const variant = hlsVariant(url);
   if (tv) {
@@ -135,25 +140,35 @@ export async function planPlayback(url: string, support: { hls: boolean; mpegts:
     if (support.mpegts && !/\.m3u8$/i.test(path)) list.push({ engine: 'mpegts', url });
     return { candidates: list, detail: 'TV' };
   }
-  if (/\.m3u8$/i.test(path)) return { candidates: [hls(url)] };
-  const probe = await probeStream(url, timeoutMs);
+  // http:// numa página https:// só toca pelo proxy; nos demais ele é a alternativa se o servidor bloquear (CORS).
+  const proxied = proxyUrl(url);
+  const mixed = isMixedContent(url);
+  if (mixed && !proxied) return { candidates: [], failure: 'mixed' };
+  if (/\.m3u8$/i.test(path)) return { candidates: [...(mixed ? [] : [hls(url)]), ...(proxied ? [hls(proxyUrl(url, true)!)] : [])] };
+
+  let viaProxy = mixed;
+  let probe = await probeStream(mixed ? proxied! : url, timeoutMs);
+  if (probe.kind === 'blocked' && proxied && !mixed) {
+    viaProxy = true;
+    probe = await probeStream(proxied, timeoutMs);
+  }
+  const at = (target: string, playlist = false) => (viaProxy ? (proxyUrl(target, playlist) ?? target) : target);
+  const list = (target: string) => hls(at(target, true));
+  const direct: Candidate = { engine: 'native', url: at(url) };
+  const ts: Candidate[] = support.mpegts ? [{ engine: 'mpegts', url: at(url) }] : [];
   switch (probe.kind) {
     case 'hls':
-      return { candidates: [hls(url)], detail: 'HLS' };
+      return { candidates: [list(url)], detail: 'HLS' };
     case 'mpegts':
-      return {
-        candidates: [...(support.mpegts ? [{ engine: 'mpegts', url } as Candidate] : []), ...(variant ? [hls(variant)] : [])],
-        detail: 'MPEG-TS',
-        failure: 'format',
-      };
+      return { candidates: [...ts, ...(variant ? [list(variant)] : [])], detail: 'MPEG-TS', failure: 'format' };
     case 'native':
-      return { candidates: [native] };
+      return { candidates: [direct] };
     case 'http':
       return { candidates: [], failure: 'http', detail: `HTTP ${probe.status}` };
     case 'blocked':
-      return { candidates: [...(variant ? [hls(variant)] : []), native], blocked: true };
+      return { candidates: [...(variant ? [list(variant)] : []), direct], blocked: !proxied };
     default:
-      return { candidates: [hls(url), ...(support.mpegts ? [{ engine: 'mpegts', url } as Candidate] : []), native] };
+      return { candidates: [list(url), ...ts, direct] };
   }
 }
 
@@ -289,10 +304,9 @@ export function Player({ item, startAt = 0, onProgress, onEnded, onPrev, onNext,
       dead = true;
       clearTimers();
       teardown();
-      const blockedMixed = location.protocol === 'https:' && item.url.startsWith('http:');
       const networkish = why === 'network' || why === 'timeout' || why === 'format';
       setReason(
-        !navigator.onLine ? 'offline' : why === 'protocol' || why === 'http' ? why : blockedMixed ? 'mixed' : plan.blocked && networkish ? 'cors' : why,
+        !navigator.onLine ? 'offline' : why === 'protocol' || why === 'http' || why === 'mixed' ? why : plan.blocked && networkish ? 'cors' : why,
       );
       setDetail(plan.detail ?? '');
       setPhase('error');

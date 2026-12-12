@@ -1,11 +1,16 @@
 {
-  // Publicação do TuiTV Web no Cloudflare: só os arquivos estáticos gerados por
-  // `pnpm --filter @tuitv/web build` (sem código de servidor). O proxy de CORS tem configuração própria.
+  // Publicação do TuiTV Web no Cloudflare: os arquivos estáticos gerados por `pnpm --filter @tuitv/web build`
+  // e, em /proxy/, o Worker que busca listas e vídeos http:// ou bloqueados por CORS.
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "tuitv",
+  "main": "web/app/cors-proxy/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./web/app/out",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/proxy/*"]
+  },
+  // Os endereços que passam pelo proxy contêm usuário e senha das listas: sem registro de requisições.
+  "observability": { "enabled": false }
 }

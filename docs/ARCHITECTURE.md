@@ -70,7 +70,7 @@ No início, os itens das listas ativas são carregados do IndexedDB para uma est
 
 ## Player Web
 
-Estratégias em ordem: `.m3u8` → HLS.js (ou HLS nativo); arquivo de vídeo → HTML5; demais endereços → o formato é detectado pelo tipo de conteúdo e pelos primeiros bytes (HLS → HLS.js, MPEG-TS → mpegts.js, vídeo → HTML5). Se o servidor bloquear a detecção (CORS), o player tenta a variante HLS do canal (`.ts` → `.m3u8`, ou `/live/usuario/senha/id.m3u8`) e a reprodução nativa. Falhas de rede reconectam com espera crescente; ao desistir, o item é marcado como indisponível e a causa é explicada (erro HTTP, bloqueio de CORS, formato, tempo limite).
+Estratégias em ordem: `.m3u8` → HLS.js (ou HLS nativo); arquivo de vídeo → HTML5; demais endereços → o formato é detectado pelo tipo de conteúdo e pelos primeiros bytes (HLS → HLS.js, MPEG-TS → mpegts.js, vídeo → HTML5). Endereços `http://` num site `https://` e servidores sem CORS passam pelo proxy do Cloudflare, quando o build o inclui. Se ainda assim a detecção for bloqueada, o player tenta a variante HLS do canal (`.ts` → `.m3u8`, ou `/live/usuario/senha/id.m3u8`) e a reprodução nativa. Falhas de rede reconectam com espera crescente; ao desistir, o item é marcado como indisponível e a causa é explicada (erro HTTP, bloqueio de CORS, formato, tempo limite).
 
 ## Atualização automática
 

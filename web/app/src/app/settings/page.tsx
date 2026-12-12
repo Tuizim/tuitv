@@ -10,6 +10,7 @@ import { Button, Dropdown, Field, Input, Modal, Notice, PageHeader, Switch } fro
 import { storeCounts } from '@/lib/db';
 import { download } from '@/lib/hooks';
 import { formatBytes, useT } from '@/lib/i18n';
+import { hasCorsProxy } from '@/lib/net';
 import { useStore } from '@/lib/store';
 
 function Section({ id, icon, title, children }: { id?: string; icon: ReactNode; title: string; children: ReactNode }) {
@@ -139,6 +140,7 @@ export default function SettingsPage() {
         </Item>
         <div className="px-5 py-3.5 text-xs leading-relaxed text-muted">
           {t('O TuiTV não tem contas, cadastro, login, telemetria nem sincronização em nuvem. Listas, favoritos e histórico nunca são enviados a servidores do TuiTV. As únicas conexões feitas são às fontes que você mesmo importar.')}
+          {hasCorsProxy && ` ${t('Endereços http:// e de servidores que bloqueiam o navegador são buscados pelo servidor deste site, que não os registra.')}`}
         </div>
       </Section>
 
