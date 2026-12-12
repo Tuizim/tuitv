@@ -912,7 +912,7 @@ export function Player({ item, startAt = 0, onProgress, onEnded, onPrev, onNext,
         <>
       <div
         className={cx(
-          'pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/75 to-transparent px-4 pt-3 pb-8 transition-opacity',
+          'pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-black/75 to-transparent px-4 pt-3 pb-8 transition-opacity phone-land:pr-[calc(1rem+env(safe-area-inset-right))] phone-land:pl-[calc(1rem+env(safe-area-inset-left))]',
           showControls ? 'opacity-100' : 'opacity-0',
         )}
       >
@@ -922,7 +922,7 @@ export function Player({ item, startAt = 0, onProgress, onEnded, onPrev, onNext,
 
       <div
         className={cx(
-          'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pt-8 pb-1.5 transition-opacity sm:px-3',
+          'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pt-8 pb-1.5 transition-opacity sm:px-3 phone-land:pr-[calc(0.75rem+env(safe-area-inset-right))] phone-land:pb-[calc(0.375rem+env(safe-area-inset-bottom))] phone-land:pl-[calc(0.75rem+env(safe-area-inset-left))]',
           showControls ? 'opacity-100' : 'pointer-events-none opacity-0',
         )}
       >

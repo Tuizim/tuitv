@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 
 const FIXTURES = 'http://127.0.0.1:4801';
@@ -562,4 +562,39 @@ test('layout móvel: menu compacto inferior @mobile', async ({ page }) => {
   await expect(page.getByTestId('playlist-card')).toBeVisible();
   // Sem rolagem horizontal.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('PWA no Android: o convite do Início abre a instalação do navegador @mobile', async ({ page }) => {
+  await page.goto('/');
+  const card = page.getByRole('region', { name: 'Instalar aplicativo' });
+  await expect(page.getByRole('heading', { name: 'Boas-vindas ao TuiTV' })).toBeVisible();
+  await expect(card).toBeHidden();
+  await page.evaluate(() => {
+    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: async () => void (document.body.dataset.prompted = '1'),
+    });
+    window.dispatchEvent(event);
+  });
+  await card.getByRole('button', { name: 'Instalar' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-prompted', '1');
+  await expect(card).toBeHidden();
+});
+
+test.describe('iPhone', () => {
+  test.use({ userAgent: devices['iPhone 14'].userAgent });
+  test('PWA no iPhone: passo a passo, dispensar o convite e instalar pelo menu @mobile', async ({ page }) => {
+    await page.goto('/');
+    const card = page.getByRole('region', { name: 'Instalar aplicativo' });
+    await card.getByRole('button', { name: 'Instalar' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Instalar no iPhone ou iPad' });
+    await expect(dialog.getByText('Adicionar à Tela de Início')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await card.getByRole('button', { name: 'Dispensar' }).click();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Boas-vindas ao TuiTV' })).toBeVisible();
+    await expect(card).toBeHidden();
+    await page.getByRole('button', { name: 'Mais' }).click();
+    await page.locator('[data-menu-sheet]').getByRole('button', { name: 'Instalar aplicativo' }).click();
+    await expect(dialog).toBeVisible();
+  });
 });

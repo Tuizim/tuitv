@@ -15,6 +15,8 @@ import {
   Menu,
   Search,
   Settings as SettingsIcon,
+  Share,
+  SquarePlus,
   Star,
   Tv,
   WifiOff,
@@ -28,10 +30,11 @@ import { useBackLayer } from '@/lib/back';
 import { installScreenMemory } from '@/lib/screens';
 import { useUi } from '@/lib/hooks';
 import { importErrorText, useT } from '@/lib/i18n';
+import { useInstall } from '@/lib/install';
 import { useStore } from '@/lib/store';
 import { PinDialog } from './dialogs';
 import { CatMark, Logo, Wordmark } from './Logo';
-import { IconButton, Notice, Spinner, cx } from './ui';
+import { Button, IconButton, Modal, Notice, Spinner, cx } from './ui';
 
 interface NavItem {
   href: string;
@@ -64,10 +67,6 @@ const DETAIL = ['/series/view', '/series/continue', '/title', '/watch', '/search
 const clean = (path: string) => (path.length > 1 ? path.replace(/\/$/, '') : path);
 const isActive = (pathname: string, href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`));
 
-interface InstallPrompt extends Event {
-  prompt: () => Promise<void>;
-}
-
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useT();
   const router = useRouter();
@@ -87,7 +86,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [scrolled, setScrolled] = useState(false);
   const [pin, setPin] = useState(false);
   const [online, setOnline] = useState(true);
-  const [install, setInstall] = useState<InstallPrompt | null>(null);
+  const [installHelp, setInstallHelp] = useState(false);
+  const install = useInstall();
   const [nearLimit, setNearLimit] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -132,10 +132,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     const on = () => setOnline(true);
     const off = () => setOnline(false);
     const onScroll = () => setScrolled(window.scrollY > 8);
-    const onInstall = (event: Event) => {
-      event.preventDefault();
-      setInstall(event as InstallPrompt);
-    };
     const onDown = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
       if (!menuRef.current?.contains(target) && !target.closest?.('[data-menu-sheet]')) setMenu(false);
@@ -144,7 +140,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('beforeinstallprompt', onInstall);
     document.addEventListener('mousedown', onDown);
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
@@ -157,7 +152,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener('online', on);
       window.removeEventListener('offline', off);
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('beforeinstallprompt', onInstall);
       document.removeEventListener('mousedown', onDown);
     };
   }, []);
@@ -176,15 +170,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const withChips = home || CHIPS.includes(pathname);
   const section = detail || withChips ? undefined : [...PRIMARY, ...SECONDARY].find((n) => n.href !== '/' && isActive(pathname, n.href));
 
+  const startInstall = () => {
+    setMenu(false);
+    if (install.mode === 'ios') setInstallHelp(true);
+    else install.prompt();
+  };
+
   const extras = (
     <>
-      {install && (
+      {install.mode && (
         <button
           type="button"
-          onClick={() => {
-            void install.prompt();
-            setInstall(null);
-          }}
+          onClick={startInstall}
           className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-accent hover:bg-surface-2"
         >
           <Download className="size-5 shrink-0" /> {t('Instalar aplicativo')}
@@ -408,6 +405,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Notice>
           )}
         </div>
+        {ready && home && install.mode && !install.dismissed && <InstallCard onInstall={startInstall} onDismiss={install.dismiss} />}
         {ready ? children : null}
       </main>
 
@@ -443,10 +441,54 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
+      {installHelp && <IosInstallDialog onClose={() => setInstallHelp(false)} />}
       {pin && <PinDialog onClose={() => setPin(false)} />}
       <Jobs />
       <Toasts />
     </>
+  );
+}
+
+/** Celular: convite para instalar o TuiTV, no topo do Início, até ser fechado. */
+function InstallCard({ onInstall, onDismiss }: { onInstall: () => void; onDismiss: () => void }) {
+  const t = useT();
+  return (
+    <section aria-label={t('Instalar aplicativo')} className="mb-5 flex items-center gap-3 rounded-xl border border-line bg-surface py-2 pr-1 pl-3 md:hidden">
+      <CatMark className="h-8 w-auto shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold">{t('Instale o TuiTV')}</p>
+        <p className="text-xs text-muted">{t('Abre em tela cheia, direto da tela inicial.')}</p>
+      </div>
+      <Button variant="primary" className="shrink-0" onClick={onInstall}>
+        {t('Instalar')}
+      </Button>
+      <IconButton label={t('Dispensar')} onClick={onDismiss}>
+        <X className="size-5" />
+      </IconButton>
+    </section>
+  );
+}
+
+/** iPhone/iPad: o navegador não abre uma janela de instalação; mostra o caminho pelo menu Compartilhar. */
+function IosInstallDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  return (
+    <Modal title={t('Instalar no iPhone ou iPad')} onClose={onClose}>
+      <ol className="list-decimal space-y-3 pl-5 text-sm">
+        <li>
+          {t('Toque em Compartilhar no navegador')} <Share className="inline size-4 align-text-bottom text-accent" aria-hidden />
+        </li>
+        <li>
+          {t('Escolha “Adicionar à Tela de Início”')} <SquarePlus className="inline size-4 align-text-bottom text-accent" aria-hidden />
+        </li>
+        <li>{t('Confirme em “Adicionar”.')}</li>
+      </ol>
+      <div className="mt-4">
+        <Notice>
+          {t('No iPhone, o aplicativo instalado não enxerga as listas já importadas no navegador. Importe-as de novo nele ou leve tudo com um backup (Configurações).')}
+        </Notice>
+      </div>
+    </Modal>
   );
 }
 

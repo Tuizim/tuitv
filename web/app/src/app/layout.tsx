@@ -15,7 +15,8 @@ export const metadata: Metadata = {
     icon: [{ url: `${base}/icons/icon.svg`, type: 'image/svg+xml', sizes: 'any' }],
     apple: `${base}/icons/apple-touch-icon.png`,
   },
-  appleWebApp: { capable: true, title: 'TuiTV', statusBarStyle: 'black-translucent' },
+  // 'black': no iPhone o app instalado começa abaixo do relógio e da bateria, não por baixo deles.
+  appleWebApp: { capable: true, title: 'TuiTV', statusBarStyle: 'black' },
   referrer: 'no-referrer',
   robots: { index: false },
 };
@@ -47,12 +48,15 @@ const CSP = [
 
 const themeBoot = `try{if(localStorage.getItem('tuitv-theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}`;
 
+/** O navegador pode oferecer a instalação antes de o React carregar; o evento fica guardado para lib/install.ts. */
+const installBoot = `addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__tuitvInstall=e})`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR" data-theme="dark" suppressHydrationWarning>
       <head>
         {process.env.NODE_ENV === 'production' && <meta httpEquiv="Content-Security-Policy" content={CSP} />}
-        <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
+        <script dangerouslySetInnerHTML={{ __html: `${themeBoot};${installBoot}` }} />
       </head>
       <body>
         <AppShell>{children}</AppShell>
