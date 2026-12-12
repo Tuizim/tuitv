@@ -1,0 +1,11 @@
+{
+  // Publicação do TuiTV Web no Cloudflare: só os arquivos estáticos gerados por
+  // `pnpm --filter @tuitv/web build` (sem código de servidor). O proxy de CORS tem configuração própria.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "tuitv",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./web/app/out",
+    "not_found_handling": "404-page"
+  }
+}

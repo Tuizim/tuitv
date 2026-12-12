@@ -80,14 +80,17 @@ Na primeira execução dos testes de ponta a ponta: `pnpm --filter @tuitv/web ex
 Use **HTTPS**: a PWA, a cifragem local de credenciais, o backup com senha e o controle parental dependem de contexto seguro.
 Para publicar em subcaminho, defina `NEXT_PUBLIC_BASE_PATH=/caminho` no build.
 
+No Cloudflare (Worker ligado ao GitHub, configurado em [wrangler.jsonc](wrangler.jsonc)): diretório raiz `/`, comando de build
+`pnpm --filter @tuitv/web build`, comando de deploy `npx wrangler deploy` e variáveis de build `PNPM_VERSION=12.21.0` e `NODE_VERSION=22`.
+
 ## Limitações conhecidas da Web
 
 São restrições dos navegadores, tratadas com mensagens claras no aplicativo:
 
 - **CORS**: listas, guias e transmissões só funcionam se o servidor de origem permitir acesso pelo navegador. Para listas e guias, a alternativa é baixar o arquivo e importá-lo.
   Com um proxy de CORS ([web/app/cors-proxy/worker.js](web/app/cors-proxy/worker.js)) definido em `NEXT_PUBLIC_CORS_PROXY` no build, listas, guias e a API Xtream bloqueadas pelo navegador são buscadas por ele (o app tenta direto primeiro). O vídeo continua indo direto ao servidor.
-  - Local: `npx wrangler dev cors-proxy/worker.js` em `web/app` e `NEXT_PUBLIC_CORS_PROXY=http://localhost:8787` em `web/app/.env.local`.
-  - Publicado: `npx wrangler deploy cors-proxy/worker.js --name tuitv-cors`, com `ALLOWED_ORIGINS` limitado ao endereço do site.
+  - Local: `npx wrangler dev -c cors-proxy/wrangler.jsonc` em `web/app` e `NEXT_PUBLIC_CORS_PROXY=http://localhost:8787` em `web/app/.env.local`.
+  - Publicado: `npx wrangler deploy -c cors-proxy/wrangler.jsonc --var ALLOWED_ORIGINS:https://endereco-do-site` em `web/app`, com `ALLOWED_ORIGINS` limitado ao endereço do site.
 - **Conteúdo misto**: com o TuiTV em `https://`, endereços `http://` são bloqueados.
 - **Formatos**: tocam HLS (`.m3u8`, via HLS.js), MPEG-TS (via mpegts.js) e os formatos nativos do navegador (MP4, WebM…). Quando o endereço não revela o formato, o player o detecta pelos primeiros bytes. RTMP, RTSP e UDP não tocam em navegadores.
 

@@ -1,0 +1,7 @@
+{
+  // Separado do wrangler.jsonc da raiz (o site) para o proxy não levar os arquivos do site junto.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "tuitv-cors",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01"
+}

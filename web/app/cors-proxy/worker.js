@@ -5,8 +5,8 @@
  * (e servidores http numa página https). O app tenta direto e, se falhar, pede por aqui:
  *   GET https://<proxy>/?url=<endereço codificado>
  *
- * Local:     npx wrangler dev cors-proxy/worker.js            (http://localhost:8787)
- * Publicar:  npx wrangler deploy cors-proxy/worker.js --name tuitv-cors
+ * Local:     npx wrangler dev -c cors-proxy/wrangler.jsonc     (http://localhost:8787)
+ * Publicar:  npx wrangler deploy -c cors-proxy/wrangler.jsonc
  * Restringir quem usa: variável ALLOWED_ORIGINS (ex.: "https://tuitv.app,http://localhost:3000").
  * Endereços nunca são registrados em logs (contêm usuário e senha Xtream).
  */
