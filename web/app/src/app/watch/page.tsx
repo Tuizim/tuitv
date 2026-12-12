@@ -85,14 +85,16 @@ function Watch() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <Link href={back} className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink">
+      {/* Celular: o voltar fica no topo (AppShell) e o player encosta logo abaixo dele. */}
+      <Link href={back} className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink max-md:hidden">
         <ArrowLeft className="size-4" /> {series ? series.title : t('Voltar')}
       </Link>
       <Player
         item={item}
         startAt={resume.current?.at ?? 0}
         subtitle={episodeLabel}
-        className="-mx-4 aspect-video max-h-[75dvh] w-[calc(100%+2rem)] sm:mx-0 sm:w-full sm:rounded-2xl"
+        // Celular deitado: o player ocupa a tela inteira (o topo e o menu inferior somem), como nos apps de streaming.
+        className="-mx-4 aspect-video max-h-[75dvh] w-[calc(100%+2rem)] sm:mx-0 sm:w-full sm:rounded-2xl phone-land:fixed phone-land:inset-0 phone-land:z-50 phone-land:m-0 phone-land:h-dvh phone-land:max-h-none phone-land:w-full phone-land:rounded-none"
         onProgress={recordPlayback}
         onEnded={() => {
           if (next && autoplay) router.replace(itemHref(next));

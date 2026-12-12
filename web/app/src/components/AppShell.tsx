@@ -167,7 +167,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     clearTimeout(searchTimer.current);
     if (value.trim() && pathname !== '/search') searchTimer.current = setTimeout(() => router.push('/search'), 250);
   };
-  const searchOpen = searching || query.length > 0;
+  // Na tela de busca o campo fica sempre aberto: no celular não há outro lugar para digitar.
+  const searchOpen = searching || query.length > 0 || pathname === '/search';
+  const watching = isActive(pathname, '/watch');
   const home = pathname === '/';
   const detail = DETAIL.some((href) => isActive(pathname, href));
   // Início, Séries, Filmes e TV ao vivo: a marca no topo e as pílulas fixas logo abaixo.
@@ -224,6 +226,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header
         className={cx(
           'fixed inset-x-0 top-0 z-40 px-4 transition-colors duration-300 lg:px-12',
+          watching && 'phone-land:hidden',
           scrolled || menu ? 'border-b border-line/60 bg-bg/95 backdrop-blur' : 'bg-gradient-to-b from-black/90 via-black/60 to-transparent',
         )}
       >
@@ -239,7 +242,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ArrowLeft className="size-5" />
             </button>
           ) : section ? (
-            <p className={cx('min-w-0 truncate text-2xl font-extrabold tracking-tight md:hidden', searchOpen && 'max-sm:hidden')}>{t(section.label)}</p>
+            <p className={cx('min-w-0 truncate text-xl font-extrabold tracking-tight min-[400px]:text-2xl md:hidden', searchOpen && 'max-sm:hidden')}>{t(section.label)}</p>
           ) : (
             <Link href="/" aria-label="TuiTV" className={cx('shrink-0 rounded-lg md:hidden', searchOpen && 'max-sm:hidden')}>
               <Wordmark />
@@ -409,7 +412,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
 
       {/* Menu móvel */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line/60 bg-bg-deep/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label={t('Menu principal')}>
+      <nav className={cx('fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line/60 bg-bg-deep/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden', watching && 'phone-land:hidden')} aria-label={t('Menu principal')}>
         {PRIMARY.filter((n) => BOTTOM.includes(n.href)).map(({ href, label, icon: Icon }) => {
           // Filmes e Séries abrem pelas pílulas do Início: o Início continua aceso.
           const active = isActive(pathname, href) || (href === '/' && (isActive(pathname, '/movies') || isActive(pathname, '/series')));

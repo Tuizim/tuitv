@@ -3,6 +3,9 @@
 
 @source '../../../packages/design-system/src';
 
+/* Celular deitado (pouca altura): o player ocupa a tela inteira. Não pega TVs nem computadores. */
+@custom-variant phone-land (@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse));
+
 html {
   background: var(--tui-bg);
   color: var(--tui-text);

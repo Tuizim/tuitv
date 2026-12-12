@@ -75,8 +75,9 @@ export default function SearchPage() {
     );
   }
 
-  const grid = 'grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3.5';
-  const wide = 'grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3.5';
+  // Celular: três capas e dois canais por linha, como nas buscas dos apps de streaming.
+  const grid = 'grid grid-cols-3 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] sm:gap-3.5';
+  const wide = 'grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] sm:gap-3.5';
   const section = (title: string, count: number, children: React.ReactNode) =>
     count > 0 && (
       <section className="mb-8">
@@ -89,7 +90,7 @@ export default function SearchPage() {
 
   return (
     <>
-      <h1 className="mb-5 text-2xl font-extrabold tracking-tight">{t('Resultados para “{q}”', { q: query })}</h1>
+      <h1 className="mb-5 text-xl font-extrabold tracking-tight break-words sm:text-2xl">{t('Resultados para “{q}”', { q: query })}</h1>
       {status}
       {section(
         t('Favoritos'),

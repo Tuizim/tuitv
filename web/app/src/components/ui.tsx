@@ -348,7 +348,8 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
         <h1 className="text-2xl font-extrabold tracking-tight max-md:sr-only">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {/* Celular: botões na largura toda, um embaixo do outro (alvos grandes para o dedo). */}
+      {actions && <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-1">{actions}</div>}
     </header>
   );
 }

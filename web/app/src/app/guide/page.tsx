@@ -58,7 +58,7 @@ export default function GuidePage() {
         <div key={url} className="mb-3">
           <Notice>
             <span className="flex flex-wrap items-center justify-between gap-2">
-              <span className="min-w-0 break-all">{t('Uma das suas listas indica um guia de programação:')} <strong>{maskUrl(url)}</strong></span>
+              <span className="min-w-0">{t('Uma das suas listas indica um guia de programação:')} <strong className="break-all">{maskUrl(url)}</strong></span>
               <Button variant="primary" onClick={() => setDialog({ mode: 'url', url })}>
                 {t('Adicionar')}
               </Button>

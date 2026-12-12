@@ -218,7 +218,7 @@ export function Row({ title, href, action, children }: { title: string; href?: s
 }
 
 /** Larguras padrão dos cartões dentro de fileiras. */
-export const POSTER_SLOT = 'w-32 shrink-0 sm:w-40';
+export const POSTER_SLOT = 'w-28 shrink-0 sm:w-40';
 export const CHANNEL_SLOT = 'w-44 shrink-0 sm:w-52';
 
 /**

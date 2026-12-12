@@ -807,8 +807,8 @@ export function Player({ item, startAt = 0, onProgress, onEnded, onPrev, onNext,
       )}
 
       {phase === 'error' && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 p-6 text-center" role="alert">
-          <AlertTriangle className="size-9 text-warning" />
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/80 px-4 pt-4 pb-14 text-center sm:gap-3 sm:p-6" role="alert">
+          <AlertTriangle className="size-9 text-warning max-sm:hidden" />
           <p className="max-w-md text-sm text-white/90">{t(REASON_TEXT[reason], { detail })}</p>
           {detail && reason !== 'http' && <p className="text-xs text-white/50">{detail}</p>}
           <Button variant="primary" onClick={() => setNonce((n) => n + 1)}>
@@ -976,7 +976,7 @@ export function Player({ item, startAt = 0, onProgress, onEnded, onPrev, onNext,
             className="tui-range hidden w-20 sm:block"
             style={{ ['--fill' as string]: `${(muted ? 0 : volume) * 100}%` }}
           />
-          <span className="ml-2 text-xs tabular-nums text-white/85">
+          <span className="ml-2 shrink-0 text-xs whitespace-nowrap tabular-nums text-white/85">
             {isLive ? (
               <span className="inline-flex items-center gap-1.5 font-bold tracking-wide">
                 <span className="size-2 rounded-full bg-red-500" /> {t('AO VIVO')}
