@@ -15,6 +15,12 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isFocused
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasRequestFocusAction
@@ -65,13 +71,17 @@ class UiTest {
         app.library.addPlaylistFile(Uri.fromFile(File(fixtures, "vod.m3u")), "vod.m3u", "Filmes e séries")
     }
 
+    private var back: OnBackPressedDispatcher? = null
     private var route by mutableStateOf<Route?>(null)
 
     /** A regra só aceita um setContent por teste: trocar [route] recria a raiz na nova tela. */
     private fun show(target: Route = Route.Home) {
         val first = route == null
         route = target
-        if (first) compose.setContent { TuiTheme { key(route) { TuiRoot(initial = route!!, splash = false) } } }
+        if (first) compose.setContent {
+            back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            TuiTheme { key(route) { TuiRoot(initial = route!!, splash = false) } }
+        }
         compose.waitForIdle()
     }
 
@@ -225,6 +235,46 @@ class UiTest {
         compose.waitForIdle()
         val node = compose.onNode(isFocused()).fetchSemanticsNode()
         return node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString(" ") { it.text }
+    }
+
+    /** Fire TV: o teclado só abre com OK, e sempre dá para sair do campo e chegar aos resultados. */
+    @Test
+    fun buscaNaoPrendeOFocoNoTeclado() {
+        seed()
+        show(Route.Search)
+        waitFor("Pesquisar")
+        val typing = isFocused() and hasSetTextAction()
+        val frame = isFocused() and hasContentDescription("Pesquisar")
+        // Abrir a tela (e o soltar do OK que a abriu) só põe o campo em foco, sem digitar.
+        compose.waitUntil(10_000) { compose.onAllNodes(frame).fetchSemanticsNodes().isNotEmpty() }
+        compose.onRoot().performKeyPress(KeyEvent(NativeKeyEvent(NativeKeyEvent.ACTION_UP, NativeKeyEvent.KEYCODE_DPAD_CENTER)))
+        compose.onNode(frame).assertExists()
+        compose.onNode(typing).assertDoesNotExist()
+        // OK começa a digitar; confirmar leva ao primeiro resultado (sem capa, o cartão mostra as iniciais).
+        press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
+        compose.onNode(typing).performTextInput("grande")
+        compose.onNode(typing).performImeAction()
+        compose.waitUntil(10_000) { compose.onAllNodes(isFocused() and hasText("OG")).fetchSemanticsNodes().isNotEmpty() }
+        // Voltar ao campo não reabre o teclado, e ▼ devolve aos resultados.
+        press(NativeKeyEvent.KEYCODE_DPAD_UP)
+        compose.onNode(frame).assertExists()
+        compose.onNode(typing).assertDoesNotExist()
+        press(NativeKeyEvent.KEYCODE_DPAD_DOWN)
+        assertEquals("OG", focused())
+        // ▼ durante a digitação também sai do campo.
+        press(NativeKeyEvent.KEYCODE_DPAD_UP)
+        press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
+        compose.onNode(typing).assertExists()
+        press(NativeKeyEvent.KEYCODE_DPAD_DOWN)
+        assertEquals("OG", focused())
+        // Voltar durante a digitação fica na busca, com o campo em foco.
+        press(NativeKeyEvent.KEYCODE_DPAD_UP)
+        press(NativeKeyEvent.KEYCODE_DPAD_CENTER)
+        compose.onNode(typing).assertExists()
+        compose.runOnUiThread { back!!.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNode(frame).assertExists()
+        compose.onNode(typing).assertDoesNotExist()
     }
 
     @Test

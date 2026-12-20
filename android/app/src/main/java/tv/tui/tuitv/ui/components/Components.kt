@@ -77,6 +77,27 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import coil3.compose.SubcomposeAsyncImage
 import kotlinx.coroutines.delay
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
 import tv.tui.tuitv.ui.device
 import tv.tui.tuitv.ui.theme.TuiColors
 
@@ -520,7 +541,14 @@ fun EpisodeTile(
     }
 }
 
-/** Campo de texto para TV: OK abre o teclado do sistema; no foco o fundo clareia e surge um traço ciano embaixo. */
+/**
+ * Campo de texto; no foco o fundo clareia e surge um traço ciano embaixo.
+ *
+ * Na TV, estar em foco e digitar são estados separados: as setas passam pelo campo sem abrir o
+ * teclado (que no Fire TV cobre a tela e prendia o usuário nele) e só o OK começa a digitar.
+ * Confirmar, Voltar ou ▲▼ encerram a digitação. No toque, o campo funciona como qualquer outro.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TvTextField(
     value: String,
@@ -534,41 +562,126 @@ fun TvTextField(
     onDone: () -> Unit = {},
     focusRequester: FocusRequester? = null,
 ) {
+    val tv = device().tv
     var focused by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var pressed by remember { mutableStateOf(false) }
+    val frame = focusRequester ?: remember { FocusRequester() }
+    val input = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val imeVisible by rememberUpdatedState(WindowInsets.isImeVisible)
+
+    // O foco volta à moldura antes de o campo interno deixar de ser focável: ele nunca se perde.
+    fun stopEditing() {
+        if (!editing) return
+        keyboard?.hide()
+        frame.requestFocus()
+        editing = false
+    }
+
+    fun submit() {
+        if (tv) stopEditing()
+        onDone()
+    }
+
+    if (tv && editing) {
+        // Teclados que não consomem o Voltar: ele encerra a digitação em vez de sair da tela.
+        BackHandler { stopEditing() }
+        LaunchedEffect(Unit) {
+            input.requestFocus()
+            keyboard?.show()
+            // Teclado fechado pelo próprio Voltar dele: a digitação termina junto.
+            snapshotFlow { imeVisible }.dropWhile { !it }.first { !it }
+            stopEditing()
+        }
+    }
+
     val background by animateColorAsState(if (focused) TuiColors.Focus else TuiColors.NavyRaised, tween(150), label = "field")
     val line by animateDpAsState(if (focused) 3.dp else 0.dp, tween(150), label = "line")
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = if (focused) TuiColors.Cyan else TuiColors.Muted, modifier = Modifier.padding(bottom = 6.dp))
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = TuiColors.White),
-            cursorBrush = SolidColor(TuiColors.Cyan),
-            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction, autoCorrectEnabled = false),
-            keyboardActions = KeyboardActions(onDone = { onDone() }, onSearch = { onDone() }, onGo = { onDone() }),
-            modifier = Modifier
+        Box(
+            Modifier
                 .fillMaxWidth()
                 .heightIn(min = ButtonHeight)
-                .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
-                .onFocusChanged { focused = it.isFocused }
+                .onFocusChanged {
+                    focused = it.hasFocus
+                    if (!it.hasFocus) {
+                        editing = false
+                        pressed = false
+                    }
+                }
                 .clip(RoundedCornerShape(8.dp))
                 .background(background)
                 .drawBehind {
                     val h = line.toPx()
                     if (h > 0f) drawRect(TuiColors.Cyan, topLeft = Offset(0f, size.height - h), size = Size(size.width, h))
                 }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            decorationBox = { inner ->
-                Box {
-                    if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, color = TuiColors.Muted, style = MaterialTheme.typography.bodyLarge)
-                    inner()
-                }
-            },
-        )
+                .then(
+                    if (!tv) Modifier else Modifier
+                        .focusRequester(frame)
+                        .onKeyEvent { event ->
+                            if (editing || event.key !in OkKeys) return@onKeyEvent false
+                            // Só vale o OK apertado aqui: o soltar do OK que abriu a tela não abre o teclado.
+                            when (event.type) {
+                                KeyEventType.KeyDown -> pressed = true
+                                KeyEventType.KeyUp -> if (pressed) {
+                                    pressed = false
+                                    editing = true
+                                }
+                            }
+                            true
+                        }
+                        .semantics {
+                            contentDescription = label
+                            onClick { editing = true; true }
+                        }
+                        .focusable(),
+                ),
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = TuiColors.White),
+                cursorBrush = SolidColor(TuiColors.Cyan),
+                visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction, autoCorrectEnabled = false),
+                keyboardActions = KeyboardActions(onDone = { submit() }, onSearch = { submit() }, onGo = { submit() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (!tv) (if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier) else Modifier
+                            .focusRequester(input)
+                            .focusProperties { canFocus = editing }
+                            .onPreviewKeyEvent { event ->
+                                // O controle do Fire TV nem sempre é tratado como D-pad pelo campo: as setas saem dele aqui.
+                                val direction = when (event.key) {
+                                    Key.DirectionUp -> FocusDirection.Up
+                                    Key.DirectionDown -> FocusDirection.Down
+                                    else -> return@onPreviewKeyEvent false
+                                }
+                                if (event.type == KeyEventType.KeyDown) {
+                                    stopEditing()
+                                    focusManager.moveFocus(direction)
+                                }
+                                true
+                            },
+                    )
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                decorationBox = { inner ->
+                    Box {
+                        if (value.isEmpty() && placeholder.isNotEmpty()) Text(placeholder, color = TuiColors.Muted, style = MaterialTheme.typography.bodyLarge)
+                        inner()
+                    }
+                },
+            )
+        }
     }
 }
+
+private val OkKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 /** Janela modal centralizada. */
 @Composable

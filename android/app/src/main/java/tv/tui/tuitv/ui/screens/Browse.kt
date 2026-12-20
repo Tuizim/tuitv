@@ -60,6 +60,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -474,6 +478,9 @@ fun SearchScreen() {
     val toggleFavorite = rememberFavoriteToggle()
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<SearchResults?>(null) }
+    var resultsQuery by remember { mutableStateOf("") }
+    var submitted by remember { mutableStateOf<String?>(null) }
+    var fieldFocused by remember { mutableStateOf(false) }
     val hasRemote by library.hasRemote.collectAsStateWithLifecycle(false)
     val index by library.remoteSearchState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -482,15 +489,43 @@ fun SearchScreen() {
     LaunchedEffect(query, indexStep) {
         delay(350)
         results = if (query.isBlank()) null else library.search(query)
+        resultsQuery = query
         // Logins: o índice do servidor é preparado uma única vez, só quando a busca é usada de fato.
         if (hasRemote && normalizeText(query).length >= 2) library.prepareRemoteSearch()
     }
+    // TV: confirmar no teclado leva ao primeiro resultado, assim que os da busca atual chegarem.
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(submitted, results, resultsQuery) {
+        if (submitted == null || submitted != resultsQuery || results?.isEmpty != false) return@LaunchedEffect
+        // As fileiras surgem um ou mais quadros depois dos dados; se o usuário já saiu do campo, nada muda.
+        repeat(20) {
+            withFrameNanos { }
+            if (!fieldFocused || focusManager.moveFocus(FocusDirection.Down)) {
+                submitted = null
+                return@LaunchedEffect
+            }
+        }
+        submitted = null
+    }
     val field = remember { FocusRequester() }
+    val tv = device().tv
     RowsColumn {
         item(key = "header") {
             Column(Modifier.padding(horizontal = rowInset())) {
                 ScreenTitle(Txt.SEARCH, subtitle = if (device().compact) "Canais, filmes e séries de todas as listas ativas." else "Canais, filmes e séries de todas as listas ativas. Sem acentos e sem diferenciar maiúsculas.")
-                TvTextField(query, { query = it }, "Pesquisar", Modifier.widthIn(max = 560.dp).fillMaxWidth(), placeholder = "Nome do canal, filme ou série", imeAction = ImeAction.Search, focusRequester = field)
+                TvTextField(
+                    query,
+                    {
+                        if (it != query) submitted = null
+                        query = it
+                    },
+                    "Pesquisar",
+                    Modifier.widthIn(max = 560.dp).fillMaxWidth().onFocusChanged { fieldFocused = it.hasFocus },
+                    placeholder = "Nome do canal, filme ou série",
+                    imeAction = ImeAction.Search,
+                    onDone = { if (tv) submitted = query },
+                    focusRequester = field,
+                )
                 Spacer(Modifier.height(16.dp))
                 if (hasRemote && query.isNotBlank()) {
                     when (val st = index) {
